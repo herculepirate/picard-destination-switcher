@@ -194,6 +194,7 @@ def _retint() -> None:
     view = _album_view(getattr(getattr(_API, 'tagger', None), 'window', None)) if _API else None
     if view is None:
         return
+    _first(view)
     items, colours = _items_and_colours()
     on, dark, default, present = bool(_own('tint_albums')), _dark(view), _default(), set()
     for i in range(view.topLevelItemCount()):
@@ -242,6 +243,23 @@ def _column_index(view):
         return view.columns.pos(COLUMN_KEY)
     except Exception:
         return -1
+
+
+def _first(view) -> None:
+    """The "Saves to" column first in the right pane, before Title, wherever it was dragged;
+    the expand arrows and album icons stay in Title."""
+    c = _column_index(view)
+    if c < 0:
+        return
+    try:
+        title = view.columns.status_icon_column
+        if title is not None and view.treePosition() != title:
+            view.setTreePosition(title)
+        header = view.header()
+        if header.visualIndex(c) != 0:
+            header.moveSection(header.visualIndex(c), 0)
+    except Exception:
+        pass
 
 
 def _headers_updated() -> None:
@@ -840,7 +858,8 @@ def _place() -> None:
     view = _album_view(window)
     if view is not None:
         hooks += [(view.itemSelectionChanged, bar.selection_changed),
-                  (view.model().rowsInserted, _retint_later)]
+                  (view.model().rowsInserted, _retint_later),
+                  (view.header().sectionMoved, _retint_later)]
     for signal, slot in hooks:
         signal.connect(slot)
     _HOOKS[:] = hooks
